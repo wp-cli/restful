@@ -20,7 +20,7 @@ class RestCommand_Test extends TestCase {
 		$this->method->setAccessible( true );
 	}
 
-	public function test_http_request_args_include_basic_auth_header() {
+	public function test_http_request_args_include_basic_auth_header(): void {
 		$this->command->set_api_url( 'https://example.com/wp-json' );
 		$this->command->set_auth(
 			array(
@@ -39,6 +39,9 @@ class RestCommand_Test extends TestCase {
 			)
 		);
 
+		$this->assertIsArray( $result );
+		$this->assertIsArray( $result[3] );
+
 		$this->assertSame( 'GET', $result[0] );
 		$this->assertSame( 'https://example.com/wp-json/wp/v2/posts', $result[1] );
 		$this->assertSame(
@@ -51,7 +54,7 @@ class RestCommand_Test extends TestCase {
 		$this->assertSame( 'Basic d3B1c2VyOndwcGFzcw==', $result[3]['Authorization'] );
 	}
 
-	public function test_http_request_args_can_be_filtered_for_custom_auth() {
+	public function test_http_request_args_can_be_filtered_for_custom_auth(): void {
 		$this->command->set_api_url( 'https://hooked.example/wp-json' );
 		$this->command->set_auth(
 			array(
@@ -86,6 +89,8 @@ class RestCommand_Test extends TestCase {
 				array(),
 			)
 		);
+
+		$this->assertIsArray( $result );
 
 		$this->assertSame(
 			array(
