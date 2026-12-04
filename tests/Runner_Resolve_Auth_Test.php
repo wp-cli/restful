@@ -5,6 +5,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 class Runner_Resolve_Auth_Test extends TestCase {
 
+	/** @var array<string, string|false> */
 	private $saved_env = array();
 
 	public function set_up() {
@@ -25,12 +26,12 @@ class Runner_Resolve_Auth_Test extends TestCase {
 		}
 	}
 
-	public function test_no_auth_when_nothing_set() {
+	public function test_no_auth_when_nothing_set(): void {
 		$auth = \WP_REST_CLI\Runner::resolve_auth( 'example.com' );
 		$this->assertSame( array(), $auth );
 	}
 
-	public function test_auth_from_config() {
+	public function test_auth_from_config(): void {
 		$auth = \WP_REST_CLI\Runner::resolve_auth(
 			'example.com',
 			array(
@@ -48,7 +49,7 @@ class Runner_Resolve_Auth_Test extends TestCase {
 		);
 	}
 
-	public function test_config_allows_empty_password() {
+	public function test_config_allows_empty_password(): void {
 		$auth = \WP_REST_CLI\Runner::resolve_auth(
 			'example.com',
 			array( 'http_user' => 'admin' )
@@ -63,7 +64,7 @@ class Runner_Resolve_Auth_Test extends TestCase {
 		);
 	}
 
-	public function test_config_casts_scalar_values() {
+	public function test_config_casts_scalar_values(): void {
 		$auth = \WP_REST_CLI\Runner::resolve_auth(
 			'example.com',
 			array(
@@ -81,7 +82,7 @@ class Runner_Resolve_Auth_Test extends TestCase {
 		);
 	}
 
-	public function test_config_allows_username_zero() {
+	public function test_config_allows_username_zero(): void {
 		$auth = \WP_REST_CLI\Runner::resolve_auth(
 			'example.com',
 			array(
@@ -99,7 +100,7 @@ class Runner_Resolve_Auth_Test extends TestCase {
 		);
 	}
 
-	public function test_config_values_are_not_url_decoded() {
+	public function test_config_values_are_not_url_decoded(): void {
 		$auth = \WP_REST_CLI\Runner::resolve_auth(
 			'example.com',
 			array(
@@ -110,7 +111,7 @@ class Runner_Resolve_Auth_Test extends TestCase {
 		$this->assertSame( 'pa%20ss', $auth['password'] );
 	}
 
-	public function test_config_ignores_non_scalar_user() {
+	public function test_config_ignores_non_scalar_user(): void {
 		$auth = \WP_REST_CLI\Runner::resolve_auth(
 			'example.com',
 			array( 'http_user' => array( 'admin' ) )
@@ -118,7 +119,7 @@ class Runner_Resolve_Auth_Test extends TestCase {
 		$this->assertSame( array(), $auth );
 	}
 
-	public function test_env_vars_override_config() {
+	public function test_env_vars_override_config(): void {
 		putenv( 'WP_REST_CLI_AUTH_USER=envuser' );
 		putenv( 'WP_REST_CLI_AUTH_PASSWORD=envpass' );
 		$auth = \WP_REST_CLI\Runner::resolve_auth(
@@ -138,7 +139,7 @@ class Runner_Resolve_Auth_Test extends TestCase {
 		);
 	}
 
-	public function test_env_user_without_env_password_uses_empty_password() {
+	public function test_env_user_without_env_password_uses_empty_password(): void {
 		putenv( 'WP_REST_CLI_AUTH_USER=envuser' );
 		$auth = \WP_REST_CLI\Runner::resolve_auth( 'example.com' );
 		$this->assertSame(
@@ -151,14 +152,14 @@ class Runner_Resolve_Auth_Test extends TestCase {
 		);
 	}
 
-	public function test_empty_env_user_skips_env_auth() {
+	public function test_empty_env_user_skips_env_auth(): void {
 		putenv( 'WP_REST_CLI_AUTH_USER=' );
 		putenv( 'WP_REST_CLI_AUTH_PASSWORD=envpass' );
 		$auth = \WP_REST_CLI\Runner::resolve_auth( 'example.com' );
 		$this->assertSame( array(), $auth );
 	}
 
-	public function test_url_credentials_override_env_vars() {
+	public function test_url_credentials_override_env_vars(): void {
 		putenv( 'WP_REST_CLI_AUTH_USER=envuser' );
 		putenv( 'WP_REST_CLI_AUTH_PASSWORD=envpass' );
 		$auth = \WP_REST_CLI\Runner::resolve_auth( 'http://urluser:urlpass@example.com' );
@@ -176,7 +177,7 @@ class Runner_Resolve_Auth_Test extends TestCase {
 	 * @dataProvider provide_url_credentials
 	 */
 	#[DataProvider( 'provide_url_credentials' )] // phpcs:ignore PHPCompatibility.Attributes.NewAttributes.PHPUnitAttributeFound
-	public function test_url_credentials( $url, $expected_user, $expected_pass ) {
+	public function test_url_credentials( string $url, string $expected_user, string $expected_pass ): void {
 		$auth = \WP_REST_CLI\Runner::resolve_auth( $url );
 		$this->assertSame(
 			array(
@@ -188,7 +189,10 @@ class Runner_Resolve_Auth_Test extends TestCase {
 		);
 	}
 
-	public static function provide_url_credentials() {
+	/**
+	 * @return array<string, array{string, string, string}>
+	 */
+	public static function provide_url_credentials(): array {
 		return array(
 			'no scheme'        => array( 'urluser:urlpass@example.com', 'urluser', 'urlpass' ),
 			'https scheme'     => array( 'https://urluser:urlpass@example.com', 'urluser', 'urlpass' ),
@@ -200,7 +204,7 @@ class Runner_Resolve_Auth_Test extends TestCase {
 		);
 	}
 
-	public function test_url_credentials_override_config() {
+	public function test_url_credentials_override_config(): void {
 		$auth = \WP_REST_CLI\Runner::resolve_auth(
 			'http://urluser:urlpass@example.com',
 			array(

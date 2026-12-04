@@ -3,11 +3,13 @@ parameters:
   paths:
     - inc
     - wp-rest-cli.php
+    - tests
   scanDirectories:
     - vendor/wp-cli/wp-cli/php
   scanFiles:
     - vendor/php-stubs/wordpress-stubs/wordpress-stubs.php
     - vendor/wp-cli/mustangostang-spyc/src/Spyc.php
+    - vendor/wp-cli/wp-cli-tests/tests/includes/TestCase.php
   treatPhpDocTypesAsCertain: false
   ignoreErrors:
     # johnbillion/wp-compat checks every WordPress symbol against the WordPress 4.9
