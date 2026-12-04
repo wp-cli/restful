@@ -19,9 +19,15 @@ class Runner_Test extends TestCase {
 		$runner     = new \WP_REST_CLI\Runner();
 		$reflection = new \ReflectionClass( $runner );
 		$method     = $reflection->getMethod( 'discover_wp_api' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			// @phpstan-ignore method.deprecated
+			$method->setAccessible( true );
+		}
 		$http_method = $reflection->getMethod( 'get_http_target' );
-		$http_method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			// @phpstan-ignore method.deprecated
+			$http_method->setAccessible( true );
+		}
 
 		$this->runner = \WP_CLI::get_runner();
 		$this->store_runner_state();
@@ -39,7 +45,10 @@ class Runner_Test extends TestCase {
 		$keys       = array( 'config', 'alias', 'aliases' );
 		foreach ( $keys as $key ) {
 			$property = $runner_ref->getProperty( $key );
-			$property->setAccessible( true );
+			if ( PHP_VERSION_ID < 80100 ) {
+				// @phpstan-ignore method.deprecated
+				$property->setAccessible( true );
+			}
 			$this->original_runner_state[ $key ] = $property->getValue( $this->runner );
 		}
 	}
@@ -48,7 +57,10 @@ class Runner_Test extends TestCase {
 		$runner_ref = new \ReflectionObject( $this->runner );
 		foreach ( $this->original_runner_state as $key => $value ) {
 			$property = $runner_ref->getProperty( $key );
-			$property->setAccessible( true );
+			if ( PHP_VERSION_ID < 80100 ) {
+				// @phpstan-ignore method.deprecated
+				$property->setAccessible( true );
+			}
 			$property->setValue( $this->runner, $value );
 		}
 	}
@@ -67,7 +79,10 @@ class Runner_Test extends TestCase {
 		);
 		foreach ( $state as $key => $value ) {
 			$property = $runner_ref->getProperty( $key );
-			$property->setAccessible( true );
+			if ( PHP_VERSION_ID < 80100 ) {
+				// @phpstan-ignore method.deprecated
+				$property->setAccessible( true );
+			}
 			$property->setValue( $this->runner, $value );
 		}
 	}

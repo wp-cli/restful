@@ -17,7 +17,10 @@ class RestCommand_Test extends TestCase {
 
 		$reflection   = new \ReflectionClass( $this->command );
 		$this->method = $reflection->getMethod( 'get_http_request_args' );
-		$this->method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			// @phpstan-ignore method.deprecated
+			$this->method->setAccessible( true );
+		}
 	}
 
 	public function test_http_request_args_include_basic_auth_header(): void {
