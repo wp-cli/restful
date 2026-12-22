@@ -38,8 +38,8 @@ class RestCommand {
 	 * @param array<string, mixed> $schema
 	 */
 	public function __construct( $name, $route, $schema ) {
-		$this->name                = $name;
-		$parsed_args               = preg_match_all( '#\([^\)]+\)#', $route, $matches );
+		$this->name = $name;
+		preg_match_all( '#\([^\)]+\)#', $route, $matches );
 		$this->resource_identifier = ! empty( $matches[0] ) ? array_pop( $matches[0] ) : '';
 		$this->route               = rtrim( $route );
 		$this->schema              = $schema;
@@ -85,7 +85,7 @@ class RestCommand {
 	 * @return void
 	 */
 	public function create_item( $args, $assoc_args ) {
-		list( $status, $body ) = $this->do_request( 'POST', $this->get_base_route(), $assoc_args );
+		list( , $body ) = $this->do_request( 'POST', $this->get_base_route(), $assoc_args );
 		if ( ! is_array( $body ) || empty( $body['id'] ) ) {
 			WP_CLI::error( "Could not create {$this->name}." );
 		}
@@ -127,7 +127,7 @@ class RestCommand {
 
 		for ( $i = 0; $i < $count; $i++ ) {
 
-			list( $status, $body ) = $this->do_request( 'POST', $this->get_base_route(), $assoc_args );
+			list( , $body ) = $this->do_request( 'POST', $this->get_base_route(), $assoc_args );
 
 			if ( 'progress' === $format ) {
 				/** @var \cli\progress\Bar $notify */
@@ -157,7 +157,7 @@ class RestCommand {
 	 * @return void
 	 */
 	public function delete_item( $args, $assoc_args ) {
-		list( $status, $body ) = $this->do_request( 'DELETE', $this->get_filled_route( $args ), $assoc_args );
+		list( , $body ) = $this->do_request( 'DELETE', $this->get_filled_route( $args ), $assoc_args );
 		if ( ! is_array( $body ) ) {
 			$body = array();
 		}
@@ -323,7 +323,7 @@ class RestCommand {
 			$fields = '';
 		}
 
-		list( $from_status, $from_body, $from_headers ) = $this->do_request( 'GET', $this->get_base_route(), array() );
+		list( , $from_body ) = $this->do_request( 'GET', $this->get_base_route(), array() );
 
 		$php_bin     = WP_CLI::get_php_binary();
 		$argv        = isset( $GLOBALS['argv'] ) && is_array( $GLOBALS['argv'] ) ? $GLOBALS['argv'] : array();
@@ -348,7 +348,6 @@ class RestCommand {
 			WP_CLI::error( 'Invalid response from alias.' );
 		}
 		/** @var array{headers: mixed, body: mixed, api_url: string} $response */
-		$to_headers = $response['headers'];
 		$to_body    = $response['body'];
 		$to_api_url = $response['api_url'];
 
@@ -431,7 +430,7 @@ class RestCommand {
 	 * @return void
 	 */
 	public function update_item( $args, $assoc_args ) {
-		list( $status, $body ) = $this->do_request( 'POST', $this->get_filled_route( $args ), $assoc_args );
+		list( , $body ) = $this->do_request( 'POST', $this->get_filled_route( $args ), $assoc_args );
 		if ( ! is_array( $body ) || empty( $body['id'] ) ) {
 			WP_CLI::error( "Could not update {$this->name}." );
 		}
@@ -453,8 +452,8 @@ class RestCommand {
 	 * @return void
 	 */
 	public function edit_item( $args, $assoc_args ) {
-		$assoc_args['context']         = 'edit';
-		list( $status, $options_body ) = $this->do_request( 'OPTIONS', $this->get_filled_route( $args ), $assoc_args );
+		$assoc_args['context']  = 'edit';
+		list( , $options_body ) = $this->do_request( 'OPTIONS', $this->get_filled_route( $args ), $assoc_args );
 		if ( ! is_array( $options_body ) || empty( $options_body['schema'] ) || ! is_array( $options_body['schema'] ) ) {
 			WP_CLI::error( 'Cannot edit - no schema found for resource.' );
 		}
@@ -466,7 +465,7 @@ class RestCommand {
 		if ( empty( $schema['title'] ) || ! is_string( $schema['title'] ) ) {
 			WP_CLI::error( 'Cannot edit - no valid title in schema.' );
 		}
-		list( $status, $resource_fields ) = $this->do_request( 'GET', $this->get_filled_route( $args ), $assoc_args );
+		list( , $resource_fields ) = $this->do_request( 'GET', $this->get_filled_route( $args ), $assoc_args );
 		if ( ! is_array( $resource_fields ) ) {
 			WP_CLI::error( 'Cannot edit - no resource fields found.' );
 		}
@@ -502,7 +501,7 @@ class RestCommand {
 		if ( ! is_string( $ret ) ) {
 			WP_CLI::warning( 'No edits made.' );
 		} else {
-			list( $status, $body ) = $this->do_request( 'POST', $this->get_filled_route( $args ), Spyc::YAMLLoadString( $ret ) );
+			$this->do_request( 'POST', $this->get_filled_route( $args ), Spyc::YAMLLoadString( $ret ) );
 			WP_CLI::success( "Updated {$schema['title']} {$args[0]}." );
 		}
 	}
