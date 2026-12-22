@@ -565,16 +565,16 @@ class RestCommand {
 				$slow_query_message = '';
 				if ( $performed_queries && 'rest' === WP_CLI::get_config( 'debug' ) ) {
 					$slow_query_message .= '. Ordered by slowness, the queries are:' . PHP_EOL;
-					foreach ( $performed_queries as $i => $query ) {
+					foreach ( $performed_queries as $i => $slow_query ) {
 						++$i;
-						$bits                = explode( ', ', $query[2] );
+						$bits                = explode( ', ', $slow_query[2] );
 						$backtrace           = implode( ', ', array_slice( $bits, 13 ) );
-						$seconds             = round( $query[1], 6 );
+						$seconds             = round( $slow_query[1], 6 );
 						$slow_query_message .= <<<EOT
 {$i}:
   - {$seconds} seconds
   - {$backtrace}
-  - {$query[0]}
+  - {$slow_query[0]}
 EOT;
 						$slow_query_message .= PHP_EOL;
 					}
