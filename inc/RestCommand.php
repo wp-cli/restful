@@ -589,7 +589,7 @@ EOT;
 			if ( $error ) {
 				WP_CLI::error( $error );
 			}
-			/** @var array<string, mixed> $headers */
+			/** @var array<string, string> $headers */
 			$headers = $response->get_headers();
 			return array( $response->get_status(), $response->get_data(), $headers );
 		} elseif ( 'http' === $this->scope ) {
