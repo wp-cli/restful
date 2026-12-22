@@ -70,7 +70,7 @@ class RestCommand_Test extends TestCase {
 		\WP_CLI::add_hook(
 			'restful_http_request_args',
 			function ( $request_args ) {
-				if ( ! isset( $request_args['url'] ) || 'https://hooked.example/wp-json/wp/v2/posts' !== $request_args['url'] ) {
+				if ( ! is_array( $request_args ) || ! isset( $request_args['url'] ) || 'https://hooked.example/wp-json/wp/v2/posts' !== $request_args['url'] ) {
 					return $request_args;
 				}
 				$request_args['headers']    = array(

@@ -357,7 +357,7 @@ class RestCommand {
 		if ( ! is_null( $resource ) ) {
 			$field    = is_numeric( $resource ) ? 'id' : 'slug';
 			$callback = function ( $value ) use ( $field, $resource ) {
-				if ( isset( $value[ $field ] ) && $resource === $value[ $field ] ) {
+				if ( is_array( $value ) && isset( $value[ $field ] ) && $resource === $value[ $field ] ) {
 					return true;
 				}
 				return false;
@@ -501,7 +501,9 @@ class RestCommand {
 		if ( ! is_string( $ret ) ) {
 			WP_CLI::warning( 'No edits made.' );
 		} else {
-			$this->do_request( 'POST', $this->get_filled_route( $args ), Spyc::YAMLLoadString( $ret ) );
+			/** @var array<string, mixed> $updated_fields */
+			$updated_fields = Spyc::YAMLLoadString( $ret );
+			$this->do_request( 'POST', $this->get_filled_route( $args ), $updated_fields );
 			WP_CLI::success( "Updated {$schema['title']} {$args[0]}." );
 		}
 	}
@@ -587,7 +589,9 @@ EOT;
 			if ( $error ) {
 				WP_CLI::error( $error );
 			}
-			return array( $response->get_status(), $response->get_data(), $response->get_headers() );
+			/** @var array<string, mixed> $headers */
+			$headers = $response->get_headers();
+			return array( $response->get_status(), $response->get_data(), $headers );
 		} elseif ( 'http' === $this->scope ) {
 			list( $method, $url, $assoc_args, $headers ) = $this->get_http_request_args( $method, $route, $assoc_args );
 			/** @var \WpOrg\Requests\Response $response */
@@ -612,7 +616,9 @@ EOT;
 					}
 				}
 			}
-			return array( (int) $response->status_code, $body, $response->headers->getAll() );
+			/** @var array<string, mixed> $response_headers */
+			$response_headers = $response->headers->getAll();
+			return array( (int) $response->status_code, $body, $response_headers );
 		}
 		WP_CLI::error( 'Invalid scope for REST command.' );
 		// @phpstan-ignore deadCode.unreachable
@@ -757,6 +763,7 @@ EOT;
 	 * @return array<string, array<string, mixed>>
 	 */
 	private function get_additional_fields( $object_type ) {
+		/** @var array<string, array<string, array<string, mixed>>>|null $wp_rest_additional_fields */
 		global $wp_rest_additional_fields;
 
 		if ( ! $wp_rest_additional_fields || ! isset( $wp_rest_additional_fields[ $object_type ] ) ) {
@@ -931,9 +938,9 @@ EOT;
 	/**
 	 * Reduce an item to specific fields.
 	 *
-	 * @param array<string, mixed> $item
-	 * @param array<string>|string $fields
-	 * @return array<string, mixed>
+	 * @param array<int|string, mixed> $item
+	 * @param array<string>|string     $fields
+	 * @return array<int|string, mixed>
 	 */
 	private static function limit_item_to_fields( $item, $fields ) {
 		if ( empty( $fields ) ) {
