@@ -21,12 +21,18 @@ class Runner {
 	private static $rest_context = null;
 
 	/**
-	 * Get the REST API `--context` value captured from CLI arguments, if any.
+	 * Consume and return the REST API `--context` value captured from CLI arguments, if any.
+	 *
+	 * Clears the stored value so subsequent in-process commands (for example via
+	 * `WP_CLI::runcommand()` with `launch => false`) do not inherit it.
 	 *
 	 * @return string|null
 	 */
-	public static function get_rest_context() {
-		return self::$rest_context;
+	public static function consume_rest_context() {
+		$rest_context       = self::$rest_context;
+		self::$rest_context = null;
+
+		return $rest_context;
 	}
 
 	/**
@@ -39,6 +45,11 @@ class Runner {
 	 * value (such as `embed`, `view`, or `edit`) is passed after the command name,
 	 * capture it for the REST command and delegate WordPress loading to the global
 	 * `--context` (or `auto` if none was specified before the command).
+	 *
+	 * Note: Because `Configurator::unmix_assoc_args()` collapses `--context` into a
+	 * single scalar before dispatching alias-group child processes, a distinct global
+	 * `--context` is not preserved on alias-group children when a local `--context`
+	 * is also passed in non-strict mode; use `WP_CLI_STRICT_ARGS_MODE=1` in that case.
 	 *
 	 * @param array<string, \WP_CLI\Context> $contexts Registered WP-CLI contexts.
 	 * @return array<string, \WP_CLI\Context>

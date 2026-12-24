@@ -771,7 +771,7 @@ EOT;
 	 * @return array<string, mixed>
 	 */
 	private static function apply_rest_context( array $assoc_args ) {
-		$rest_context = Runner::get_rest_context();
+		$rest_context = Runner::consume_rest_context();
 		if ( null !== $rest_context ) {
 			$assoc_args['context'] = $rest_context;
 		}
