@@ -85,6 +85,7 @@ class RestCommand {
 	 * @return void
 	 */
 	public function create_item( $args, $assoc_args ) {
+		$assoc_args     = self::apply_rest_context( $assoc_args );
 		list( , $body ) = $this->do_request( 'POST', $this->get_base_route(), $assoc_args );
 		if ( ! is_array( $body ) || empty( $body['id'] ) ) {
 			WP_CLI::error( "Could not create {$this->name}." );
@@ -107,6 +108,7 @@ class RestCommand {
 	 * @return void
 	 */
 	public function generate_items( $args, $assoc_args ) {
+		$assoc_args = self::apply_rest_context( $assoc_args );
 
 		$count = 0;
 		if ( isset( $assoc_args['count'] ) ) {
@@ -157,6 +159,7 @@ class RestCommand {
 	 * @return void
 	 */
 	public function delete_item( $args, $assoc_args ) {
+		$assoc_args     = self::apply_rest_context( $assoc_args );
 		list( , $body ) = $this->do_request( 'DELETE', $this->get_filled_route( $args ), $assoc_args );
 		if ( ! is_array( $body ) ) {
 			$body = array();
@@ -190,6 +193,7 @@ class RestCommand {
 	 * @return void
 	 */
 	public function get_item( $args, $assoc_args ) {
+		$assoc_args                      = self::apply_rest_context( $assoc_args );
 		list( $status, $body, $headers ) = $this->do_request( 'GET', $this->get_filled_route( $args ), $assoc_args );
 
 		if ( ! is_array( $body ) ) {
@@ -223,7 +227,7 @@ class RestCommand {
 				)
 			);
 		} else {
-			$formatter = $this->get_formatter( $assoc_args );
+			$formatter = $this->get_formatter( $assoc_args, ! empty( $body ) ? array( $body ) : array() );
 			$formatter->display_item( $body );
 		}
 	}
@@ -238,6 +242,7 @@ class RestCommand {
 	 * @return void
 	 */
 	public function list_items( $args, $assoc_args ) {
+		$assoc_args = self::apply_rest_context( $assoc_args );
 		if ( ! empty( $assoc_args['format'] ) && 'count' === $assoc_args['format'] ) {
 			$method = 'HEAD';
 		} else {
@@ -288,7 +293,7 @@ class RestCommand {
 				)
 			);
 		} else {
-			$formatter = $this->get_formatter( $assoc_args );
+			$formatter = $this->get_formatter( $assoc_args, $items );
 			$formatter->display_items( $items );
 		}
 	}
@@ -430,6 +435,7 @@ class RestCommand {
 	 * @return void
 	 */
 	public function update_item( $args, $assoc_args ) {
+		$assoc_args     = self::apply_rest_context( $assoc_args );
 		list( , $body ) = $this->do_request( 'POST', $this->get_filled_route( $args ), $assoc_args );
 		if ( ! is_array( $body ) || empty( $body['id'] ) ) {
 			WP_CLI::error( "Could not update {$this->name}." );
@@ -696,9 +702,10 @@ EOT;
 	 * Get Formatter object based on supplied parameters.
 	 *
 	 * @param array<string, mixed> $assoc_args Parameters passed to command. Determines formatting.
+	 * @param array<mixed>         $items      Optional. Response items used to filter default context fields.
 	 * @return \WP_CLI\Formatter
 	 */
-	protected function get_formatter( $assoc_args ) {
+	protected function get_formatter( $assoc_args, $items = array() ) {
 		if ( ! empty( $assoc_args['fields'] ) ) {
 			if ( is_string( $assoc_args['fields'] ) ) {
 				$fields = explode( ',', $assoc_args['fields'] );
@@ -707,12 +714,68 @@ EOT;
 			} else {
 				$fields = array();
 			}
-		} elseif ( ! empty( $assoc_args['context'] ) && is_scalar( $assoc_args['context'] ) ) {
-				$fields = $this->get_context_fields( (string) $assoc_args['context'] );
 		} else {
-			$fields = $this->get_context_fields( 'view' );
+			if ( ! empty( $assoc_args['context'] ) && is_scalar( $assoc_args['context'] ) ) {
+				$fields = $this->get_context_fields( (string) $assoc_args['context'] );
+			} else {
+				$fields = $this->get_context_fields( 'view' );
+			}
+			$fields = self::filter_fields_to_items( $fields, $items );
 		}
 		return new \WP_CLI\Formatter( $assoc_args, $fields );
+	}
+
+	/**
+	 * Limit default schema context fields to those actually present in at least one item.
+	 *
+	 * Prevents conditional schema properties (such as `reaction_summary` on comments,
+	 * which WordPress only includes for notes) from producing empty columns and
+	 * missing-field warnings in WP_CLI\Formatter.
+	 *
+	 * @param array<string> $fields Default context fields from the schema.
+	 * @param array<mixed>  $items  Response items.
+	 * @return array<string>
+	 */
+	private static function filter_fields_to_items( array $fields, array $items ) {
+		$available_keys = array();
+		foreach ( $items as $item ) {
+			if ( is_array( $item ) ) {
+				foreach ( array_keys( $item ) as $key ) {
+					$available_keys[ (string) $key ] = true;
+				}
+			}
+		}
+		if ( empty( $available_keys ) ) {
+			return $fields;
+		}
+		$filtered = array_values(
+			array_filter(
+				$fields,
+				static function ( $field ) use ( $available_keys ) {
+					return isset( $available_keys[ $field ] );
+				}
+			)
+		);
+		return ! empty( $filtered ) ? $filtered : $fields;
+	}
+
+	/**
+	 * Restore a local `--context=<context>` argument captured from the CLI when
+	 * WP-CLI's global `--context` parameter intercepted it in non-strict mode.
+	 *
+	 * Because WP-CLI's Subcommand dispatcher fills in the synopsis default
+	 * (`view`) when `--context` was stripped from `$assoc_args`, override it
+	 * whenever a local `--context` was captured for this invocation.
+	 *
+	 * @param array<string, mixed> $assoc_args
+	 * @return array<string, mixed>
+	 */
+	private static function apply_rest_context( array $assoc_args ) {
+		$rest_context = Runner::consume_rest_context();
+		if ( null !== $rest_context ) {
+			$assoc_args['context'] = $rest_context;
+		}
+		return $assoc_args;
 	}
 
 	/**

@@ -3,11 +3,152 @@
 namespace WP_REST_CLI;
 
 use WP_CLI;
+use WP_CLI\Configurator;
+use WP_CLI\Context;
 use WP_CLI\Utils;
 use WP_REST_Request;
 use WP_REST_Server;
 
 class Runner {
+
+	/**
+	 * REST API `--context` value captured when WP-CLI's global `--context`
+	 * parameter intercepts a local `--context=<context>` flag on a `wp rest`
+	 * command.
+	 *
+	 * @var string|null
+	 */
+	private static $rest_context = null;
+
+	/**
+	 * Consume and return the REST API `--context` value captured from CLI arguments, if any.
+	 *
+	 * Clears the stored value so subsequent in-process commands (for example via
+	 * `WP_CLI::runcommand()` with `launch => false`) do not inherit it.
+	 *
+	 * @return string|null
+	 */
+	public static function consume_rest_context() {
+		$rest_context       = self::$rest_context;
+		self::$rest_context = null;
+
+		return $rest_context;
+	}
+
+	/**
+	 * Pass local `--context=<context>` flags on `wp rest` commands through to the
+	 * REST API instead of letting WP-CLI's global `--context` parameter reject them.
+	 *
+	 * In WP-CLI's default (non-strict) argument parsing mode, `--context=<value>`
+	 * is always claimed as a global execution context (`cli`, `admin`, `frontend`,
+	 * `auto`), even when placed after `wp rest ...`. When a non-WP-CLI context
+	 * value (such as `embed`, `view`, or `edit`) is passed after the command name,
+	 * capture it for the REST command and delegate WordPress loading to the global
+	 * `--context` (or `auto` if none was specified before the command).
+	 *
+	 * Note: Because `Configurator::unmix_assoc_args()` collapses `--context` into a
+	 * single scalar before dispatching alias-group child processes, a distinct global
+	 * `--context` is not preserved on alias-group children when a local `--context`
+	 * is also passed in non-strict mode; use `WP_CLI_STRICT_ARGS_MODE=1` in that case.
+	 *
+	 * @param array<string, \WP_CLI\Context> $contexts Registered WP-CLI contexts.
+	 * @return array<string, \WP_CLI\Context>
+	 */
+	public static function filter_contexts( $contexts ) {
+		if ( null !== self::$rest_context && array_key_exists( self::$rest_context, $contexts ) ) {
+			return $contexts;
+		}
+
+		self::$rest_context = null;
+
+		if ( getenv( 'WP_CLI_STRICT_ARGS_MODE' ) ) {
+			return $contexts;
+		}
+
+		$runner    = WP_CLI::get_runner();
+		$arguments = $runner->arguments;
+		if ( empty( $arguments ) || 'rest' !== $arguments[0] ) {
+			return $contexts;
+		}
+
+		$argv     = isset( $GLOBALS['argv'] ) && is_array( $GLOBALS['argv'] ) ? $GLOBALS['argv'] : array();
+		$cli_args = array();
+		foreach ( array_slice( $argv, 1 ) as $arg ) {
+			if ( is_string( $arg ) ) {
+				$cli_args[] = $arg;
+			}
+		}
+
+		list( $global_context, $local_context ) = self::extract_cli_contexts( $cli_args );
+
+		if ( null === $local_context || array_key_exists( $local_context, $contexts ) ) {
+			return $contexts;
+		}
+
+		$fallback_context = null !== $global_context
+			? $global_context
+			: ( array_key_exists( Context::AUTO, $contexts ) ? Context::AUTO : Context::CLI );
+
+		if ( $fallback_context === $local_context ) {
+			return $contexts;
+		}
+
+		self::$rest_context = $local_context;
+
+		$contexts[ $local_context ] = new class( $fallback_context ) implements Context {
+			/** @var string */
+			private $fallback_context;
+
+			/**
+			 * @param string $fallback_context
+			 */
+			public function __construct( $fallback_context ) {
+				$this->fallback_context = $fallback_context;
+			}
+
+			/**
+			 * @param array<string, mixed> $config
+			 * @return void
+			 */
+			public function process( $config ) {
+				$config['context'] = $this->fallback_context;
+				WP_CLI::get_runner()->context_manager->switch_context( $config );
+			}
+		};
+
+		return $contexts;
+	}
+
+	/**
+	 * Extract global (before command) and local (after command) `--context` values
+	 * from raw CLI arguments.
+	 *
+	 * @param array<int, string> $cli_args CLI arguments excluding script name.
+	 * @return array{0: string|null, 1: string|null} Pair of `[ $global_context, $local_context ]`.
+	 */
+	private static function extract_cli_contexts( array $cli_args ) {
+		if ( ! empty( $cli_args[0] ) && preg_match( '#' . Configurator::ALIAS_REGEX . '#', $cli_args[0] ) ) {
+			array_shift( $cli_args );
+		}
+
+		list( , , $global_assoc, $local_assoc ) = Configurator::extract_assoc( $cli_args );
+
+		$global_context = null;
+		foreach ( $global_assoc as $assoc ) {
+			if ( 'context' === $assoc[0] ) {
+				$global_context = is_string( $assoc[1] ) ? $assoc[1] : null;
+			}
+		}
+
+		$local_context = null;
+		foreach ( $local_assoc as $assoc ) {
+			if ( 'context' === $assoc[0] ) {
+				$local_context = is_string( $assoc[1] ) && '' !== $assoc[1] ? $assoc[1] : null;
+			}
+		}
+
+		return array( $global_context, $local_context );
+	}
 
 	/**
 	 * When --http=domain.com is passed as global arg, register REST for it
@@ -47,10 +188,7 @@ class Runner {
 			if ( ! is_array( $route_data ) ) {
 				continue;
 			}
-			if ( empty( $route_data['schema'] ) || ! is_array( $route_data['schema'] ) ) {
-				continue;
-			}
-			if ( empty( $route_data['schema']['title'] ) || ! is_string( $route_data['schema']['title'] ) ) {
+			if ( empty( $route_data['schema'] ) || ! is_array( $route_data['schema'] ) || empty( $route_data['schema']['title'] ) || ! is_string( $route_data['schema']['title'] ) ) {
 				WP_CLI::debug( "No valid schema title found for {$route}, skipping REST command registration.", 'rest' );
 				continue;
 			}
@@ -129,10 +267,7 @@ class Runner {
 			if ( ! is_array( $route_data ) ) {
 				continue;
 			}
-			if ( empty( $route_data['schema'] ) || ! is_array( $route_data['schema'] ) ) {
-				continue;
-			}
-			if ( empty( $route_data['schema']['title'] ) || ! is_string( $route_data['schema']['title'] ) ) {
+			if ( empty( $route_data['schema'] ) || ! is_array( $route_data['schema'] ) || empty( $route_data['schema']['title'] ) || ! is_string( $route_data['schema']['title'] ) ) {
 				WP_CLI::debug( "No valid schema title found for {$route}, skipping REST command registration.", 'rest' );
 				continue;
 			}

@@ -94,8 +94,6 @@ Feature: Manage WordPress comments through the REST API
       {"headers":{"X-WP-TotalPages":"1"}}
       """
 
-  # TODO: Investigate "Error: Unknown context 'embed'" failure.
-  @broken
   Scenario: List comments with different contexts
     When I run `wp rest comment list --context=embed --format=csv`
     Then STDOUT should contain:
@@ -107,6 +105,17 @@ Feature: Manage WordPress comments through the REST API
       """
       id,author,author_name,author_url,content,date,date_gmt,link,parent,post,status,type,author_avatar_urls
       """
+    When I run `wp rest comment list --context=edit --user=1 --format=csv`
+    Then STDOUT should contain:
+      """
+      author_email
+      """
+    When I try `wp --context=embed rest comment list`
+    Then STDERR should contain:
+      """
+      Error: Unknown context 'embed'
+      """
+    And the return code should be 1
 
   Scenario: Get the count of WordPress comments
     When I run `wp comment generate --count=10`
