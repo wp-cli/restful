@@ -23,7 +23,7 @@
         "wp-cli/wp-cli": "^3.0"
     },
     "require-dev": {
-        "wp-cli/wp-cli-tests": "^5.0",
+        "wp-cli/wp-cli-tests": "^5.3.0",
         "wp-cli/entity-command": "^2.8 || ^3"
     },
     "extra": {

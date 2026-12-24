@@ -32,13 +32,20 @@ Feature: Manage WordPress through endpoints locally
     Given a wp-content/mu-plugins/rest-endpoint.php file:
       """
       <?php
-      add_action( 'rest_api_init', function() {
-        register_rest_route( 'myplugin/v1', '/books', array(
-          'methods'             => 'GET',
-          'callback'            => '__return_true',
-          'permission_callback' => '__return_true',
-        ) );
-      });
+      add_action(
+          'rest_api_init',
+          function () {
+              register_rest_route(
+                  'myplugin/v1',
+                  '/books',
+                  array(
+                      'methods'             => 'GET',
+                      'callback'            => '__return_true',
+                      'permission_callback' => '__return_true',
+                  )
+              );
+          }
+      );
       """
 
     When I try `wp rest --debug=rest`
